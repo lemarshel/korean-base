@@ -1,0 +1,6 @@
+wordfreq
+kiwipiepy==0.20.2
+hangul-romanize
+transformers
+sentencepiece
+torch
