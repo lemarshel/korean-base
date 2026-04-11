@@ -24,6 +24,38 @@ const posLabels = {
 
 const levelTargets = [1,2,3,4,5,6,7];
 
+const NEWS_CHANNELS = [
+  {
+    id: 'ytn',
+    name: 'YTN',
+    qualities: [
+      { label: '720p (Source 1)', url: 'http://202.60.106.14:8080/214/playlist.m3u8' },
+      { label: '720p (Source 2)', url: 'http://202.60.106.14:21585/214/playlist.m3u8' }
+    ]
+  },
+  {
+    id: 'tbs',
+    name: 'TBS Seoul',
+    qualities: [
+      { label: '720p', url: 'https://cdntv.tbs.seoul.kr/tbs/tbs_tv_web.smil/playlist.m3u8' }
+    ]
+  },
+  {
+    id: 'kbs',
+    name: 'KBS World',
+    qualities: [
+      { label: 'Auto', url: 'https://liveh12.vtvprime.vn/hls/KBS/03.m3u8' }
+    ]
+  },
+  {
+    id: 'arirang',
+    name: 'Arirang TV',
+    qualities: [
+      { label: 'Auto', url: 'https://liveh12.vtvprime.vn/hls/ARIRANG/03.m3u8' }
+    ]
+  }
+];
+
 function createChip(label, onClick, active = true) {
   const btn = document.createElement('button');
   btn.className = 'chip' + (active ? ' active' : '');
@@ -130,6 +162,69 @@ function initSearch() {
   });
 }
 
+function initNews() {
+  const channelSel = document.getElementById('newsChannel');
+  const qualitySel = document.getElementById('newsQuality');
+  const watchBtn = document.getElementById('watchNews');
+  const overlay = document.getElementById('newsOverlay');
+  const closeBtn = document.getElementById('closeNews');
+  const player = document.getElementById('newsPlayer');
+
+  if (!channelSel || !qualitySel || !watchBtn || !overlay || !player) return;
+
+  channelSel.innerHTML = NEWS_CHANNELS.map((ch, idx) => `<option value="${idx}">${ch.name}</option>`).join('');
+
+  function populateQualities(idx) {
+    const ch = NEWS_CHANNELS[idx];
+    qualitySel.innerHTML = ch.qualities.map((q, i) => `<option value="${i}">${q.label}</option>`).join('');
+  }
+
+  function getSelectedUrl() {
+    const ch = NEWS_CHANNELS[Number(channelSel.value)] || NEWS_CHANNELS[0];
+    const q = ch.qualities[Number(qualitySel.value)] || ch.qualities[0];
+    return q.url;
+  }
+
+  function playUrl(url) {
+    if (!url) return;
+    try { player.pause(); } catch (e) {}
+    player.src = url;
+    player.load();
+    const p = player.play();
+    if (p && p.catch) p.catch(() => {});
+  }
+
+  populateQualities(0);
+
+  channelSel.addEventListener('change', () => {
+    populateQualities(Number(channelSel.value));
+    if (overlay.classList.contains('open')) {
+      playUrl(getSelectedUrl());
+    }
+  });
+
+  qualitySel.addEventListener('change', () => {
+    if (overlay.classList.contains('open')) {
+      playUrl(getSelectedUrl());
+    }
+  });
+
+  watchBtn.addEventListener('click', () => {
+    overlay.classList.add('open');
+    playUrl(getSelectedUrl());
+  });
+
+  function close() {
+    overlay.classList.remove('open');
+    try { player.pause(); } catch (e) {}
+  }
+
+  if (closeBtn) closeBtn.addEventListener('click', close);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) close();
+  });
+}
+
 async function boot() {
   const res = await fetch('data/words.json');
   const data = await res.json();
@@ -137,6 +232,7 @@ async function boot() {
   state.filtered = data;
   initFilters();
   initSearch();
+  initNews();
   renderStats();
   renderTable();
 }
