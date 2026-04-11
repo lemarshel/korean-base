@@ -24,37 +24,7 @@ const posLabels = {
 
 const levelTargets = [1,2,3,4,5,6,7];
 
-const NEWS_CHANNELS = [
-  {
-    id: 'ytn',
-    name: 'YTN',
-    qualities: [
-      { label: '720p (Source 1)', url: 'http://202.60.106.14:8080/214/playlist.m3u8' },
-      { label: '720p (Source 2)', url: 'http://202.60.106.14:21585/214/playlist.m3u8' }
-    ]
-  },
-  {
-    id: 'tbs',
-    name: 'TBS Seoul',
-    qualities: [
-      { label: '720p', url: 'https://cdntv.tbs.seoul.kr/tbs/tbs_tv_web.smil/playlist.m3u8' }
-    ]
-  },
-  {
-    id: 'kbs',
-    name: 'KBS World',
-    qualities: [
-      { label: 'Auto', url: 'https://liveh12.vtvprime.vn/hls/KBS/03.m3u8' }
-    ]
-  },
-  {
-    id: 'arirang',
-    name: 'Arirang TV',
-    qualities: [
-      { label: 'Auto', url: 'https://liveh12.vtvprime.vn/hls/ARIRANG/03.m3u8' }
-    ]
-  }
-];
+const ALL_CHANNELS = window.ALL_CHANNELS || [];
 
 function createChip(label, onClick, active = true) {
   const btn = document.createElement('button');
@@ -172,17 +142,39 @@ function initNews() {
 
   if (!channelSel || !qualitySel || !watchBtn || !overlay || !player) return;
 
-  channelSel.innerHTML = NEWS_CHANNELS.map((ch, idx) => `<option value="${idx}">${ch.name}</option>`).join('');
+  const map = {};
+  ALL_CHANNELS.forEach(row => {
+    if (!row || row.length < 2) return;
+    const name = String(row[0] || '').trim();
+    const url = String(row[1] || '').trim();
+    const label = String(row[2] || 'auto').trim();
+    if (!name || !url) return;
+    if (!map[name]) map[name] = [];
+    map[name].push({ label: label || 'auto', url });
+  });
 
-  function populateQualities(idx) {
-    const ch = NEWS_CHANNELS[idx];
-    qualitySel.innerHTML = ch.qualities.map((q, i) => `<option value="${i}">${q.label}</option>`).join('');
+  const names = Object.keys(map).sort((a, b) => a.localeCompare(b));
+  if (!names.length) {
+    channelSel.innerHTML = '<option value=\"\">No channels</option>';
+    channelSel.disabled = true;
+    qualitySel.disabled = true;
+    watchBtn.disabled = true;
+    return;
+  }
+
+  channelSel.innerHTML = names.map((name) => `<option value="${name}">${name}</option>`).join('');
+
+  function populateQualities(name) {
+    const list = map[name] || [];
+    qualitySel.innerHTML = list.map((q, i) => `<option value="${i}">${q.label}</option>`).join('');
+    qualitySel.disabled = list.length <= 1;
   }
 
   function getSelectedUrl() {
-    const ch = NEWS_CHANNELS[Number(channelSel.value)] || NEWS_CHANNELS[0];
-    const q = ch.qualities[Number(qualitySel.value)] || ch.qualities[0];
-    return q.url;
+    const name = channelSel.value || names[0];
+    const list = map[name] || [];
+    const q = list[Number(qualitySel.value)] || list[0];
+    return q ? q.url : '';
   }
 
   function playUrl(url) {
@@ -194,10 +186,10 @@ function initNews() {
     if (p && p.catch) p.catch(() => {});
   }
 
-  populateQualities(0);
+  populateQualities(names[0]);
 
   channelSel.addEventListener('change', () => {
-    populateQualities(Number(channelSel.value));
+    populateQualities(channelSel.value);
     if (overlay.classList.contains('open')) {
       playUrl(getSelectedUrl());
     }
